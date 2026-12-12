@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>DNA Unzipper: Transcription and Replication Lab</title>
+<meta name="claude:search" content="An interactive biology simulator. Build a gene from base buttons, amino acid codons or real sequences such as human insulin, haemoglobin beta and the sickle cell variant. Watch it replicate with helicase, primase, DNA polymerase and ligase, or transcribe, splice and translate into a protein. Has light, dark and colour-blind modes. Works on phones.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3f5ff;--card:#fff;--ink:#141a33;--mute:#5c668f;--line:#d5dbf5;--acc:#4f6bff;--stage:#0b1020;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:960px;margin:0 auto;padding:18px 14px 40px}
+h1{margin:0;font-size:1.7rem}h2{font-size:1rem;margin:18px 0 8px}
+.sub{color:var(--mute);margin:2px 0 14px}
+.stage{background:#0b1020;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+canvas{display:block;width:100%;height:auto}
+.shake{animation:sh .35s}@keyframes sh{20%{transform:translateX(-8px)}50%{transform:translateX(8px)}80%{transform:translateX(-4px)}}
+#status{min-height:3.2em;margin:12px 2px;font-size:1.02rem}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 16px 16px;margin-top:12px}
+#seqbox{min-height:50px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:8px 10px;border:1px dashed var(--line);border-radius:12px}
+.cod{display:flex;gap:3px}.cod i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.85rem;color:#10142b}
+.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+.pad button{border:0;border-radius:14px;padding:12px 4px;font-size:1.7rem;font-weight:800;color:#10142b;cursor:pointer;box-shadow:0 3px 0 #0003;transition:transform .08s}
+.pad button small{display:block;font-size:.68rem;font-weight:600;opacity:.75}
+.pad button:active:not(:disabled){transform:translateY(2px)}
+button:disabled{opacity:.35;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip,.sec{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:5px 11px;font-size:.84rem;cursor:pointer}
+.chip:hover:not(:disabled),.sec:hover:not(:disabled){border-color:var(--acc)}
+.opt{display:flex;gap:6px;border:1px solid var(--line);border-radius:12px;padding:3px}
+.opt label{padding:6px 12px;border-radius:9px;cursor:pointer;font-size:.92rem}
+.opt input{position:absolute;opacity:0}
+.opt input:checked+span{background:var(--acc);color:#fff;border-radius:9px;padding:6px 12px;margin:-6px -12px}
+.primary{background:var(--acc);color:#fff;border:0;border-radius:12px;padding:11px 20px;font-size:1rem;font-weight:700;cursor:pointer}
+.res b{font-family:ui-monospace,monospace}.aa{display:inline-block;background:var(--acc);color:#fff;border-radius:8px;padding:2px 9px;margin:2px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#notes{padding-top:2px}#notes p{margin:0}
+.primary,.opt input:checked+span,.aa{color:var(--onacc,#fff)}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.shake{animation:none}}
+button{touch-action:manipulation}
+.hint{color:var(--mute);font-weight:400;font-size:.85rem}
+.grp{border:1px solid var(--line);border-radius:14px;padding:4px 14px 14px;margin-top:12px}.grp h3{font-size:.95rem;margin:10px 0 4px}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px;margin-top:8px}
+.chips .chip{border-radius:10px;padding:8px 2px;text-align:center;line-height:1.25}.chips b{display:block}.chips small{color:var(--mute);font-family:ui-monospace,monospace}
+.opt{flex-wrap:wrap}
+#side{position:fixed;top:0;right:0;bottom:0;width:min(380px,92vw);background:var(--card);border-left:1px solid var(--line);z-index:20;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(100%);visibility:hidden;transition:transform .25s,visibility .25s;-webkit-overflow-scrolling:touch}
+body.open #side{transform:none;visibility:visible}
+#side header{display:flex;justify-content:space-between;align-items:center}
+#side h3{font-size:.95rem;margin:18px 0 6px}#mol{padding-left:18px;margin:0}#mol li{margin:7px 0;font-size:.9rem}
+@media (min-width:1100px){body.open main{margin-left:20px;margin-right:400px}}
+@media (max-width:720px){main{padding:14px 10px 32px}h1{font-size:1.4rem}.stage{overflow-x:auto;-webkit-overflow-scrolling:touch}canvas{min-width:720px}.pad button{font-size:1.4rem}.grp{padding:4px 10px 12px}}
+@media (prefers-reduced-motion:reduce){#side{transition:none}}
+h1{font-size:2rem;letter-spacing:-.02em;font-weight:800}.sub{max-width:60ch}
+.stage{border-radius:20px;box-shadow:0 14px 36px -18px #000a}
+.panel{border-radius:20px;padding:10px 18px 18px;box-shadow:0 10px 28px -20px #0008}
+#status{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:12px;padding:10px 14px;margin:14px 0}
+#seqbox{background:var(--bg);border-radius:14px;min-height:58px}
+.bar,.tabs{display:flex;gap:8px;flex-wrap:wrap}.bar{margin:0 0 14px}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 16px;font-size:.92rem;font-weight:600;cursor:pointer}
+.tab:hover{border-color:var(--acc)}.tab[aria-pressed=true]{background:var(--acc);color:var(--onacc,#fff);border-color:var(--acc)}
+.pad button{border-radius:16px;padding:14px 4px}
+.primary{padding:13px 28px;border-radius:14px;box-shadow:0 6px 16px -6px var(--acc)}
+.opt{display:grid;grid-template-columns:1fr 1fr;padding:4px}.opt label{text-align:center}
+.sh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.sh .tab{padding:6px 12px;font-size:.84rem}
+.pane[hidden]{display:none}.pane h2{margin:16px 0 6px}.pane h3{font-size:.95rem;margin:14px 0 6px}
+.mini{font:12px ui-monospace,monospace;color:var(--mute);word-break:break-all}
+#side .chips{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}
+body{background:radial-gradient(1100px 480px at 50% -8%,color-mix(in srgb,var(--acc) 15%,transparent),transparent),var(--bg);background-attachment:fixed;transition:background-color .35s,color .35s}
+.panel,.card,#status,.tab,.chip,.sec,#side,.gene{transition:background-color .35s,border-color .25s,color .35s,transform .15s,box-shadow .2s}
+.stage{overflow-x:auto;overflow-y:hidden;cursor:grab;scrollbar-width:thin;scrollbar-color:var(--acc) transparent;background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--stage) 82%,#fff 9%),var(--stage))}
+.stage.drag{cursor:grabbing}.stage::-webkit-scrollbar{height:10px}.stage::-webkit-scrollbar-thumb{background:var(--acc);border-radius:8px;border:2px solid transparent;background-clip:content-box}
+canvas{max-width:none}#seqbox{max-height:230px;overflow:auto}
+.pin{flex:1;min-width:150px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 12px}#gq{width:100%;margin:6px 0}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}@keyframes pop{from{transform:scale(.3);opacity:0}}
+.pad button:hover:not(:disabled),.chip:hover:not(:disabled){transform:translateY(-2px)}.primary{transition:transform .15s,filter .15s}.primary:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.08)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.gcard{display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:11px 14px;margin:8px 0;cursor:pointer;animation:rise .4s both}
+.gcard b{display:block}.gcard small{color:var(--acc);font-weight:600}.gcard span{display:block;color:var(--mute);font-size:.84rem;margin-top:2px}
+.gcard:hover:not(:disabled){border-color:var(--acc);transform:translateY(-2px)}.gcard[hidden]{display:none}.stage{overscroll-behavior-x:contain}
+
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 12px}
+.opt{display:inline-grid;grid-template-columns:1fr 1fr;gap:2px;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.opt label{position:relative;display:block;padding:0;margin:0;cursor:pointer}
+.opt span{display:block;padding:8px 14px;border-radius:9px;text-align:center;white-space:nowrap;font-size:.92rem;transition:background .2s,color .2s}
+.opt input:checked+span{background:var(--acc);color:var(--onacc,#fff);margin:0;padding:8px 14px;box-shadow:0 3px 10px -4px var(--acc)}
+.opt input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}.opt input:disabled+span{opacity:.55}
+.ctl select{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px;margin:10px 0}
+.stats div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 10px}.stats b{display:block;font-size:1.05rem}.stats span{color:var(--mute);font-size:.78rem}
+.mono{font-family:ui-monospace,monospace;font-size:.85rem;word-break:break-all}#result details{margin:8px 0}#result .primary{margin-top:8px}
+
+:root{--a1:#4338ca;--a2:#a21caf;--acc:var(--a1);--onacc:#fff;--stage:color-mix(in srgb,var(--a1) 14%,#070b18);--grad:linear-gradient(135deg,var(--a1),var(--a2))}
+:root[data-mode=dark]{--bg:#0b1020;--card:#141b34;--ink:#e8ecff;--mute:#9aa6d1;--line:#2a3560;--onacc:#0b1020;color-scheme:dark;--a1:#a5b4fc;--a2:#f0abfc}
+:root[data-accent=lagoon]{--a1:#0f766e;--a2:#1d4ed8}:root[data-accent=ember]{--a1:#b45309;--a2:#be123c}:root[data-accent=meadow]{--a1:#15803d;--a2:#0e7490}
+:root[data-mode=dark][data-accent=lagoon]{--a1:#5eead4;--a2:#7dd3fc}:root[data-mode=dark][data-accent=ember]{--a1:#fdba74;--a2:#fda4af}:root[data-mode=dark][data-accent=meadow]{--a1:#86efac;--a2:#67e8f9}
+.primary,.tab[aria-pressed=true],.opt input:checked+span{background:var(--grad);color:var(--onacc)}
+.tab[aria-pressed=true]{border-color:transparent}
+.themes{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.acc{display:flex;gap:8px}.themes .opt span{padding:5px 12px;font-size:.85rem}
+.sw{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);padding:0;cursor:pointer;outline-offset:3px;transition:transform .15s,box-shadow .2s}.sw:hover{transform:scale(1.12)}.sw[aria-pressed=true]{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}
+.cbl{font-size:.85rem;color:var(--mute);display:flex;gap:6px;align-items:center;cursor:pointer}
+.vph{margin:0}.vw{position:relative;view-transition-name:viewer}.stage{display:flex;align-items:center}canvas{flex:none}
+.fsb{position:absolute;top:10px;right:10px;z-index:3;width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 82%,transparent);color:var(--ink);display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(6px);transition:border-color .2s,transform .15s}.fsb:hover{border-color:var(--a1);transform:scale(1.06)}.fsb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vw.full{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:var(--bg)}.vw.full .stage{flex:1;min-height:0;border-radius:0;border:0;box-shadow:none}.vw.full .fsb{top:calc(10px + env(safe-area-inset-top,0px))}
+body.fs{overflow:hidden}.dock{display:none}body.fs .dock{display:flex;flex-direction:column;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line)}
+.dock #status{margin:0;min-height:0;max-height:6.4em;overflow:auto;padding:8px 12px}.dock .pad{margin:0;gap:8px}.dock .pad button{padding:8px 4px;font-size:1.3rem}.dock .row{justify-content:center}
+#side{z-index:70}
+.intro{position:absolute;inset:0;z-index:2;display:grid;place-items:center;pointer-events:none;background:var(--stage);animation:out .45s 1s forwards}.intro svg{width:min(560px,90%);height:auto;overflow:visible}
+.intro path{fill:none;stroke-width:4;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .8s cubic-bezier(.4,0,.2,1) forwards}.intro .s2{animation-delay:.08s}
+.intro line{stroke:#ffffff80;stroke-width:2;opacity:0;animation:fade .3s calc(.15s + var(--i)*22ms) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}@keyframes fade{to{opacity:1}}@keyframes out{to{opacity:0;visibility:hidden}}
+main{animation:enter .5s cubic-bezier(.2,.8,.2,1) both}@keyframes enter{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){.intro{display:none}main{animation:none}}
+::view-transition-group(viewer){animation-duration:.35s}
+.top{margin-bottom:14px;align-items:center}.themes{gap:14px}
+.tg{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--mute);cursor:pointer;user-select:none}.tg input{position:absolute;opacity:0;width:1px;height:1px}
+.tg i{position:relative;width:34px;height:20px;border-radius:99px;background:var(--line);transition:background .2s;flex:none}.tg i::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--card);box-shadow:0 1px 3px #0005;transition:transform .2s}
+.tg input:checked+i{background:var(--grad)}.tg input:checked+i::after{transform:translateX(14px)}.tg input:checked~*,.tg:has(input:checked){color:var(--ink)}.tg input:focus-visible+i{outline:3px solid var(--acc);outline-offset:2px}
+.spd{display:flex;align-items:center;gap:10px;font-size:.92rem;color:var(--mute)}.spd output{min-width:1.4em;text-align:right;color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+#spd{--p:44.4%;-webkit-appearance:none;appearance:none;width:150px;height:22px;background:transparent;cursor:pointer;margin:0}
+#spd::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:linear-gradient(90deg,var(--a1),var(--a2)) 0/var(--p) 100% no-repeat,var(--line)}
+#spd::-moz-range-track{height:6px;border-radius:99px;background:var(--line)}#spd::-moz-range-progress{height:6px;border-radius:99px;background:var(--a1)}
+#spd::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:var(--card);border:3px solid var(--a2);box-shadow:0 2px 6px #0004;transition:transform .12s}
+#spd::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--card);border:3px solid var(--a2)}
+#spd:active::-webkit-slider-thumb{transform:scale(1.2)}#spd:focus-visible{outline:3px solid var(--acc);outline-offset:4px;border-radius:99px}
+.tg[hidden]{display:none}
+.stage.lock{overflow-x:hidden;cursor:default}
+
+:root[data-cb]{--a1:#0072B2;--a2:#B34700;--line:#7d87b0}
+:root[data-cb][data-mode=dark]{--a1:#7cc4f2;--a2:#ffb870;--line:#5f6ca3}
+:root[data-cb] .panel,:root[data-cb] .grp,:root[data-cb] .stats div,:root[data-cb] #status,:root[data-cb] .stage,:root[data-cb] .tab,:root[data-cb] .chip,:root[data-cb] .sec,:root[data-cb] .gcard,:root[data-cb] .opt{border-width:2px}
+:root[data-cb] .pad button{border:2px solid #10142b;box-shadow:0 3px 0 #0007}
+:root[data-cb] .pad button .g{margin-right:6px;font-size:1.05rem}
+:root[data-cb] .cod i{width:30px;height:30px;border-radius:0;box-shadow:none}
+:root[data-cb] .cod i[data-b=A]{border-radius:50%}:root[data-cb] .cod i[data-b=T]{border-radius:5px}
+:root[data-cb] .cod i[data-b=G]{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+:root[data-cb] .cod i[data-b=C]{clip-path:polygon(50% 0,100% 100%,0 100%);padding-top:8px}
+:root[data-cb] .cod i[data-b=U]{clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%)}
+:root[data-cb] .aa{border:2px solid #10142b}
+:root[data-cb] button:focus-visible,:root[data-cb] input:focus-visible+span,:root[data-cb] input:focus-visible+i{outline-width:4px}
+.lgd{font-size:.85rem;color:var(--mute)}
+</style></head><body><main>
+<header class="top"><h1>DNA Unzipper</h1><div class="themes"><div class="opt" role="group" aria-label="Base mode"><label><input type="radio" name="tm" value="light"><span>Light</span></label><label><input type="radio" name="tm" value="dark"><span>Dark</span></label></div><div class="acc" id="accs" role="group" aria-label="Accent gradient"></div><label class="tg"><input type="checkbox" id="cbp" role="switch"><i></i>Colour-blind mode</label></div></header>
+
+<nav class="bar" aria-label="Tools"><button class="tab" data-t="aa">Amino acids</button><button class="tab" data-t="genes">Genes &amp; peptides</button><button class="tab" data-t="guide">Guide</button></nav>
+<div class="vph" id="vph"><div class="vw" id="vw"><div class="stage" id="stage" tabindex="0" aria-label="DNA viewer, scroll sideways"><canvas id="cv"></canvas></div><div class="intro" id="intro" aria-hidden="true"></div><button class="fsb" id="fs" aria-pressed="false" aria-label="Enter fullscreen" title="Fullscreen"></button><div class="dock" id="dock"></div></div></div>
+<p id="status" aria-live="polite"></p>
+<section class="panel">
+<h2>Build a gene <span class="hint">coding strand, up to 600 bases</span></h2>
+<div id="seqbox"></div>
+<div class="grp"><h3>Bases</h3><div class="pad" id="pad"></div><div class="row"><button class="sec" id="back">Delete</button><button class="sec" id="clear">Clear</button><input id="paste" class="pin" placeholder="Paste DNA (A, T, G, C)" aria-label="Paste DNA"><button class="sec" id="padd">Add</button></div></div>
+<div class="ctl"><div class="opt" role="group" aria-label="Process"><label><input type="radio" name="mode" value="tx" checked><span>Transcription</span></label><label><input type="radio" name="mode" value="rep"><span>Replication</span></label></div><div class="opt" role="group" aria-label="Who pairs"><label><input type="radio" name="play" value="man" checked><span>I pair bases</span></label><label><input type="radio" name="play" value="auto"><span>Auto-play</span></label></div><button type="button" class="tab" id="intr" aria-pressed="false" title="Transcription only: adds a 22-base intron to the middle of the gene">Include intron</button><label class="spd">Speed<input type="range" id="spd" min="1" max="10" step="1" value="5" aria-label="Speed, 1 slowest to 10 fastest"><output id="spdv">5</output></label></div>
+<div class="row" id="acts"><button class="primary" id="go">Unzip the DNA</button><button class="sec" id="reset">Reset</button></div>
+</section>
+<section class="panel res" id="result" hidden></section>
+</main>
+<aside id="side" aria-label="Side panel"><header class="sh"><div class="tabs"><button class="tab" data-t="aa">Amino acids</button><button class="tab" data-t="genes">Genes</button><button class="tab" data-t="guide">Guide</button></div><button class="sec" id="gclose">Close</button></header><div class="pane" data-p="aa" hidden><h2>Amino acid quick picks</h2><p class="sp">Adds one codon per amino acid (one of several synonymous codons).</p><p class="mini"></p><div class="chips" id="chips"></div></div><div class="pane" data-p="genes" hidden><h2>Real genes</h2><p class="sp">Human gene sequences and back-translated peptides. Tap one to load it.</p><p class="mini"></p><input id="gq" class="pin" type="search" placeholder="Search genes and peptides…" aria-label="Search"><div id="genes"></div></div><div class="pane" data-p="guide" hidden><div id="notes"></div><h3>Molecules in this step</h3><ul id="mol"></ul></div></aside>
+<script>
+const $=id=>document.getElementById(id),clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const cv=$('cv'),g=cv.getContext('2d'),H=420,X0=80,CY=210,MAX=600,K=2*Math.PI/520;let W=900,SP=52,VL=-1e9,VR=1e9,FD=.016,dr=null,HOLD=0,tl=null,TY=290,autoTL=0,XW=0;const sm=x=>x*x*(3-2*x);
+function fit(){const n=seq.length;SP=n>90?32:52;W=Math.max(900,XW,X0+Math.max(0,n-1)*SP+160);const k=W+'/'+SP;if(fit.k===k)return;fit.k=k;const sc=Math.min(2,15000/W);cv.width=Math.round(W*sc);cv.height=Math.round(H*sc);cv.style.width=W+'px';cv.style.height=H+'px';g.setTransform(sc,0,0,sc,0,0)}
+const COL={A:'#ef5b5b',T:'#4aa3ff',G:'#f5b83d',C:'#3ecf8e',U:'#b26bff'},COMP={A:'T',T:'A',G:'C',C:'G'};
+const NAME={A:'Adenine',T:'Thymine',G:'Guanine',C:'Cytosine',U:'Uracil'};
+const CODONS={Ala:'GCT',Arg:'CGT',Asn:'AAT',Asp:'GAT',Cys:'TGT',Gln:'CAA',Glu:'GAA',Gly:'GGC',His:'CAC',Ile:'ATT',Leu:'CTG',Lys:'AAG',Met:'ATG',Phe:'TTT',Pro:'CCT',Ser:'TCT',Thr:'ACT',Trp:'TGG',Tyr:'TAT',Val:'GTG',Stop:'TAA'};
+const SSBC='#2dd4bf',TOPC='#a3e635',FR=5;
+const TBL='FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG';
+const AA3={F:'Phe',L:'Leu',S:'Ser',Y:'Tyr','*':'Stop',C:'Cys',W:'Trp',P:'Pro',H:'His',Q:'Gln',R:'Arg',I:'Ile',M:'Met',T:'Thr',N:'Asn',K:'Lys',V:'Val',A:'Ala',D:'Asp',E:'Glu',G:'Gly'};
+const aaOf=c=>{const o='TCAG';return AA3[TBL[o.indexOf(c[0])*16+o.indexOf(c[1])*4+o.indexOf(c[2])]]};
+const colX=i=>X0+i*SP;const TH={s1:'#7c9cff',s2:'#f472b6',nd:'#f6d365',nr:'#c9a7ff',h1:'#ffa552',h2:'#e8590c'},HB={A:2,T:2,G:3,C:3};let SPD=1;
+let DF=0,IN=null,gene0=null,spl=0,splK=-1,seq=[],mode='tx',play='man',phase='build',hx=-999,rew=0,lift=0,doneP=0,P=[],pT=[],pB=[],tasks=[],ti=0,autoIdx=0,autoT=0,mistakes=0,polX=0,polT=0,lastT=0,lastB=0,lig=0,LAG=[],last=performance.now(),HS=0,HE=0;
+
+/* ---------- UI ---------- */
+const pad=$('pad');
+for(const b of 'ATGC'){const el=document.createElement('button');el.dataset.b=b;el.onclick=()=>{let x=b;if(b==='T'&&phase==='synth'&&mode==='tx')x='U';input(x)};pad.appendChild(el)}
+for(const [k,v] of Object.entries(CODONS)){const c=document.createElement('button');c.className='chip';c.innerHTML='<b>'+k+'</b><small>'+v+'</small>';c.onclick=()=>{if(phase==='build'&&seq.length+3<=MAX){seq.push(...v);renderSeq()}};$('chips').appendChild(c)}
+function updatePad(){
+ const synth=(phase==='synth'&&play==='man'&&ti<tasks.length)||(phase==='tl'&&play==='man'&&tl.st==='pair'&&tkind(tl.k)==='aa'),rna=(phase==='synth'&&mode==='tx')||phase==='tl';
+ pad.querySelectorAll('button').forEach(el=>{let b=el.dataset.b;if(b==='T'&&rna)b='U';el.style.background=COL[b];el.innerHTML=(S.cb?'<span class="g" aria-hidden="true">'+GL[b]+'</span>':'')+b+'<small>'+NAME[b]+'</small>';el.disabled=phase==='build'?seq.length>=MAX:!synth});
+ $('back').disabled=$('clear').disabled=phase!=='build';
+ document.querySelectorAll('.chip').forEach(c=>c.disabled=phase!=='build'||seq.length+3>MAX);
+ document.querySelectorAll('.ctl input:not(#spd),#intr').forEach(r=>r.disabled=phase!=='build');
+ $('go').disabled=phase!=='build';document.querySelectorAll('.ld').forEach(b=>b.disabled=phase!=='build');
+}
+function renderSeq(){
+ fit();if(phase==='build'&&renderSeq.n!==seq.length){const s=$('stage');requestAnimationFrame(()=>s.scrollLeft=s.scrollWidth)}renderSeq.n=seq.length;const box=$('seqbox');box.innerHTML='';
+ if(!seq.length)box.innerHTML='<span style="color:var(--mute)">Press the four base buttons to write a gene…</span>';
+ for(let i=0;i<seq.length;i+=3){const d=document.createElement('div');d.className='cod';
+  seq.slice(i,i+3).forEach(b=>d.insertAdjacentHTML('beforeend','<i data-b="'+b+'" style="background:'+COL[b]+'">'+b+'</i>'));
+  if(seq.length-i>=3)d.insertAdjacentHTML('beforeend','<span style="color:var(--mute);font-size:.8rem;align-self:center;margin-left:4px">'+aaOf(seq.slice(i,i+3))+'</span>');
+  box.appendChild(d)}
+ document.querySelectorAll('.mini').forEach(m=>m.textContent='Current gene: '+(seq.join('')||'empty')+' ('+seq.length+'/'+MAX+' bases)');updatePad();
+}
+function setStatus(h,k){$('status').innerHTML=h;if(k)note(k)}
+function shake(){const s=$('stage');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake')}
+$('back').onclick=()=>{seq.pop();renderSeq()};$('clear').onclick=()=>{seq=[];renderSeq()};
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||['SELECT','INPUT'].includes(e.target.tagName))return;const k=e.key.toUpperCase();
+ if(e.key==='Backspace'&&phase==='build'){seq.pop();renderSeq()}
+ else if('ATGCU'.includes(k)&&k.length===1)input(k)});
+
+/* ---------- flow ---------- */
+function expected(w,i){return mode==='tx'?(seq[i]==='T'?'U':seq[i]):(w==='T'?COMP[seq[i]]:seq[i])}
+function oldBase(w,i){return w==='T'?seq[i]:COMP[seq[i]]}
+function spawn(w,i){
+ const p={w,i,b:expected(w,i),t:0,sx:Math.min(W+20,colX(i)+300),sy:CY+(w==='T'?-12:12)+Math.random()*10-5,land:0};
+ P.push(p);(w==='T'?pT:pB)[i]=p;if(w==='T')lastT=i;else lastB=i}
+function input(b){
+ if(phase==='build'){if(b!=='U'&&seq.length<MAX){seq.push(b);renderSeq()}return}
+ if(phase==='tl'){tlIn(b==='T'?'U':b);return}
+ if(phase!=='synth'||play!=='man'||ti>=tasks.length)return;
+ if(b==='T'&&mode==='tx')b='U';const tk=tasks[ti],ex=expected(tk.w,tk.i);
+ if(b===ex){spawn(tk.w,tk.i);ti++;prompt();updatePad()}
+ else{mistakes++;shake();
+  setStatus(b==='T'&&mode==='tx'?'RNA has no thymine. <b>Uracil (U)</b> takes its place!':'Not quite. Remember: <b>A pairs with '+(mode==='tx'?'U':'T')+'</b> and <b>G pairs with C</b>. Try again!')}
+}
+function prompt(){
+ if(ti>=tasks.length){setStatus('All bases placed, watch them bond…');return}
+ const tk=tasks[ti],o=oldBase(tk.w,tk.i);
+ setStatus(mode==='tx'?'<b>RNA polymerase</b> is reading the template strand: base <b style="color:'+COL[o]+'">'+o+'</b> (position '+(tk.i+1)+'). Which <b>RNA</b> base pairs with it?'
+  :'<b>DNA polymerase</b> on the '+(tk.w==='T'?'top (lagging, Okazaki fragment '+(Math.floor(tk.i/FR)+1)+')':'bottom (leading)')+' strand: which base pairs with <b style="color:'+COL[o]+'">'+o+'</b> (position '+(tk.i+1)+')?')
+}
+$('go').onclick=()=>{
+ if(seq.length<3){setStatus('Add at least 3 bases (one codon) first!');return}
+ mode=document.querySelector('input[name=mode]:checked').value;play=document.querySelector('input[name=play]:checked').value;
+ if(mode==='tx'&&$('intr').getAttribute('aria-pressed')==='true'&&(seq.length<6||seq.length+22>MAX)){setStatus('The intron option needs a gene of 6 to '+(MAX-22)+' bases. Turn off <b>Include intron</b> or change the gene length.');return}
+ gene0=null;IN=null;DF=0;
+ if(mode==='tx'&&$('intr').getAttribute('aria-pressed')==='true'&&seq.length>=6&&seq.length+22<=MAX){gene0=seq.slice();const n=seq.length,q=Math.min(n-3,Math.max(3,Math.round(n/6)*3));seq=[...seq.slice(0,q),...'GTAAGTACTAACTTTTCTTCAG',...seq.slice(q)];IN={s:q,l:22};renderSeq()}
+ P=[];pT=[];pB=[];tasks=[];ti=0;autoIdx=0;mistakes=0;rew=lift=doneP=lig=0;$('result').hidden=true;
+ HS=X0-70;HE=colX(seq.length-1)+110;hx=HS;phase='unwind';polX=polT=X0-40;lastT=lastB=0;updatePad();
+ setStatus(mode==='tx'?'<b>RNA polymerase</b> binds at the promoter and unwinds the DNA, breaking hydrogen bonds to expose the template strand…':'<b>Helicase</b> moves along the DNA, breaking hydrogen bonds between base pairs, while <b>topoisomerase</b> relieves the strain ahead of it. <b>Single-strand binding proteins</b> then coat the separated strands…',mode==='tx'?'unwindtx':'unwind');
+};
+$('reset').onclick=()=>{$('stage').classList.remove('lock');DF=0;if(gene0){seq=gene0;gene0=null}IN=null;tl=null;autoTL=0;XW=0;phase='build';hx=-999;rew=lift=doneP=lig=0;P=[];pT=[];pB=[];tasks=[];$('result').hidden=true;renderSeq();setStatus('Build a gene with the four buttons, or add an amino acid codon.','build')};
+function beginSynth(now){note(mode);
+ LAG=[];for(let s=0;s<seq.length;s+=FR)for(let i=Math.min(seq.length,s+FR)-1;i>=s;i--)LAG.push(i);for(let j=0;j<seq.length;j++){if(mode==='rep')tasks.push({w:'T',i:LAG[j]});tasks.push({w:'B',i:j})}
+ if(play==='auto'){autoT=now+600;setStatus(mode==='tx'?'<b>RNA polymerase</b> reads the template strand and builds mRNA, matching A→U, T→A, G→C, C→G…':'<b>Primase</b> adds RNA primers, then <b>DNA polymerase</b> pairs new nucleotides onto <b>both</b> strands (A–T, G–C). The lagging strand is built backwards in Okazaki fragments…')}
+ else prompt();
+ updatePad();
+}
+function finish(){
+ phase='finish';doneP=0;updatePad();note(mode+'end');
+ setStatus(mode==='tx'?'The mRNA peels away and the DNA zips back up. The ribosome will now read it three bases (one codon) at a time.':'Two identical DNA molecules! Each keeps <b>one old strand</b> and one new strand (semi-conservative replication).');
+}
+const AAI=Object.values(AA3),AGR={Ala:0,Val:0,Leu:0,Ile:0,Met:0,Phe:0,Trp:0,Ser:1,Thr:1,Asn:1,Gln:1,Tyr:1,Lys:2,Arg:2,His:2,Asp:3,Glu:3,Gly:4,Pro:4,Cys:4},CBA=['#56B4E9','#009E73','#E69F00','#D55E00','#CC79A7'],AC=a=>S.cb?(a in AGR?CBA[AGR[a]]:'#cfd3e6'):'hsl('+(AAI.indexOf(a)*47%360)+' 72% 62%)',lg=()=>S.cb?'<p class="lgd">Colour shows chemical class: blue nonpolar, green polar, orange positive, red-orange negative, pink special (Gly, Pro, Cys).</p>':'',CMP={A:'U',U:'A',G:'C',C:'G'},
+ dna=c=>c.replace(/U/g,'T'),aaU=c=>aaOf(dna(c)),tag=a=>'<span class="aa" style="background:'+AC(a)+';color:#10142b">'+a+'</span>',
+ stats=a=>'<div class="stats">'+a.map(x=>'<div><b>'+x[0]+'</b><span>'+x[1]+'</span></div>').join('')+'</div>',
+ chg=p=>p.filter(a=>a==='Lys'||a==='Arg').length-p.filter(a=>a==='Asp'||a==='Glu').length,sg=n=>(n>0?'+':'')+n;
+function pre(){return seq.join('').replace(/T/g,'U')}
+function mInfo(){const m=IN?pre().slice(0,IN.s)+pre().slice(IN.s+IN.l):pre(),s=m.indexOf('AUG'),pr=[];let stop=-1;
+ if(s>=0)for(let i=s;i+2<m.length;i+=3){const a=aaU(m.slice(i,i+3));if(a==='Stop'){stop=i;break}pr.push(a)}
+ return{m,s,stop,pr}}
+function showResult(){
+ const r=$('result'),top=seq.join(''),bot=seq.map(b=>COMP[b]).join(''),n=seq.length,hb=seq.reduce((s,b)=>s+HB[b],0),gcp=Math.round(100*seq.filter(b=>b==='G'||b==='C').length/n)+'%';let h='<h2>Result</h2>';r.hidden=false;
+ if(mode==='tx'){const I=mInfo(),m=I.m,cs=m.match(/.{3}/g)||[],rest=m.slice(cs.length*3),mg=Math.round(100*(m.match(/[GC]/g)||[]).length/(m.length||1))+'%';
+  h+=stats([[m.length+' nt',IN?'mature mRNA':'mRNA length'],[mg,'GC content'],['≈'+(m.length*.3215).toFixed(1)+' kDa','mRNA mass'],[I.s<0?'none':'base '+(I.s+1),'first AUG'],[I.pr.length+' aa','protein length'],[I.stop<0?'none':m.slice(I.stop,I.stop+3),'stop codon'],[sg(chg(I.pr)),'net charge (approx.)']])
+   +'<p class="mono"><b>'+cs.join(' ')+(rest?' '+rest:'')+'</b></p>'+(I.pr.length?'<p>'+I.pr.map(tag).join('')+'</p>'+lg():'')
+   +'<p class="sp">Eukaryotic transcripts also get a 5′ cap and poly-A tail, and are spliced.</p><details><summary>Strands and tRNA anticodons</summary><p class="mono">Coding 5′→3′: '+top+'<br>Template 3′→5′: '+bot+'<br>Anticodons (3′→5′): '+cs.map(c=>[...c].map(x=>CMP[x]).join('')).join(' · ')+'</p></details>'}
+ else{const fr=Math.ceil(n/FR);h+=stats([[n+' bp','copied'],[fr+'','Okazaki fragments (in this model)'],[(fr+1)+'','RNA primers'],[hb+'','H-bonds broken'],[gcp,'GC content'],['~1 in 10⁹','error rate after repair']])+'<p class="mono">Both daughters: <b>'+top+'</b> / <b>'+bot+'</b>, each with one old and one new strand.</p>'}
+ h+='<p class="sp">'+(IN?'Intron: '+IN.l+' nt (GU…AG), spliced out next. ':'')+'Mistakes: '+mistakes+'</p>';r.innerHTML=h}
+/* ---------- translation ---------- */
+const cxj=j=>colX(tl.S+3*j+1),rxk=k=>(cxj(k-1)+cxj(k))/2,tkind=k=>k>=tl.cod.length?'end':aaU(tl.cod[k])==='Stop'?'stop':'aa',anti=k=>[...tl.cod[k]].map(b=>CMP[b]);
+function startTL(){const I=mInfo(),S=Math.max(0,I.s),cod=[];
+ for(let i=S;i+2<I.m.length;i+=3){const c=I.m.slice(i,i+3);cod.push(c);if(aaU(c)==='Stop')break}
+ tl={m:[...I.m],S,cod,k:1,st:'pair',t:0,sub:0,a:0,b:0,d:0,mv:0,e:0,chain:[aaU(cod[0])],cp:[1],sep:0,rx:0,tx:0,f:0,fl:0,px:0,fx:0,cx:0,sg:-1};tl.rx=tl.tx=rxk(1);mistakes=0;{const n=tl.m.length,PX=colX(n-1)+190,OFFS=PX+200-X0,xc=colX((n-1)/2);tl.x={PX,OFFS,xc,Yp:76,Xr:colX(S)+OFFS,dur:[2.2,Math.max(3.2,Math.min(9,(PX-xc)/260)),2.8]};tl.cx=xc;XW=PX+1160;fit.k=0;fit()}
+ tl.rep=$('result').innerHTML;updatePad();if(IN){phase='splice';spl=0;splK=-1;note('splice')}else toExit()}
+function toExit(){phase='exit';note('exit');setStatus('The mature mRNA is exported <b>5′ end first</b> through a <b>nuclear pore</b> into the cytoplasm, where a ribosome is waiting…')}
+function tlPrompt(){const Z=tl,k=Z.k,kd=tkind(k);
+ if(kd==='stop')return setStatus('<b>Stop codon '+Z.cod[k]+'</b> reaches the A site. No tRNA matches it, so a <b>release factor</b> binds instead…');
+ if(kd==='end')return setStatus('The mRNA has run out with no stop codon. (In a cell the ribosome would stall here.)');
+ const c=Z.cod[k],s=Z.sub;
+ setStatus((k===1?'<b>Initiation:</b> the ribosome sits on the start codon <b>'+Z.cod[0]+'</b>, holding tRNA-Met in the P site. ':'')+'Codon '+(k+1)+' <b>'+c+'</b> is at the <b>A site</b>. '+(play==='man'?'Build the tRNA anticodon, read 3′→5′: <b>'+anti(k).slice(0,s).join('')+'</b>… which base pairs with <b style="color:'+COL[c[s]]+'">'+c[s]+'</b>?':'A tRNA with anticodon <b>'+anti(k).join('')+'</b> is arriving…'))}
+function tlIn(b){const Z=tl;if(!Z||phase!=='tl'||Z.st!=='pair'||tkind(Z.k)!=='aa')return;
+ if(b===anti(Z.k)[Z.sub]){Z.sub++;Z.t=0;if(Z.sub===3){Z.st='arrive';Z.a=0;setStatus('Anticodon <b>'+anti(Z.k).join('')+'</b> pairs with codon <b>'+Z.cod[Z.k]+'</b>. This tRNA carries <b>'+aaU(Z.cod[Z.k])+'</b> into the A site.')}else tlPrompt();updatePad()}
+ else{mistakes++;shake();setStatus('Not quite. The anticodon pairs <b>antiparallel</b> with the codon: A–U and G–C. Try again!')}}
+function tlStep(dt){const Z=tl;Z.rx+=(Z.tx-Z.rx)*(1-Math.exp(-7*dt));const kd=tkind(Z.k);
+ if(Z.st==='pair'){Z.t+=dt;
+  if(kd!=='aa'){if(Z.t>1.2){Z.st='term';Z.d=0;setStatus(kd==='stop'?'The <b>release factor</b> triggers release of the polypeptide and the ribosome subunits separate.':'Translation ends without a stop codon.')}}
+  else if(play==='auto'&&Z.t>.5){Z.t=0;tlIn(anti(Z.k)[Z.sub])}}
+ else if(Z.st==='arrive'){Z.a=Math.min(1,Z.a+dt/.8);if(Z.a>=1){Z.st='bond';Z.b=0;Z.chain.push(aaU(Z.cod[Z.k]));Z.cp.push(0);setStatus('A <b>peptide bond</b> joins <b>'+Z.chain[Z.chain.length-1]+'</b> to the growing chain (residue '+Z.chain.length+').')}}
+ else if(Z.st==='bond'){Z.b=Math.min(1,Z.b+dt);Z.cp[Z.cp.length-1]=Z.b;if(Z.b>=1){Z.st='move';Z.mv=0;Z.tx=rxk(Z.k+1);setStatus('<b>Translocation:</b> the ribosome moves one codon along the mRNA. The empty tRNA leaves from the E site.')}}
+ else if(Z.st==='move'){Z.mv=Math.min(1,Z.mv+dt);if(Z.mv>=1){Z.k++;Z.sub=0;Z.st='pair';Z.t=0;updatePad();tlPrompt()}}
+ else if(Z.st==='term'){Z.d=Math.min(1,Z.d+dt/2.4);Z.sep=sm(Z.d);if(Z.d>=1){phase='tlend';Z.fx=Z.px=(VL+VR)/2;XW=Math.ceil(Z.fx+1500+$('stage').clientWidth);fit.k=0;fit();$('stage').classList.add('lock');updatePad();tlResult()}}}
+function tlResult(){const Z=tl,c=Z.chain;note('tlend');
+ setStatus('Translation complete: <b>'+c.length+'</b> amino acids joined into a polypeptide.');
+ const r=$('result');r.hidden=false;
+ r.innerHTML='<h2>Polypeptide made</h2>'+stats([[c.length+' aa','chain length'],['≈'+(c.length*.11).toFixed(1)+' kDa','mass'],[sg(chg(c)),'net charge (approx.)'],[new Set(c).size+'','different amino acids']])+'<p>'+c.map(tag).join('')+'</p>'+lg()+'<details><summary>Codon → anticodon → amino acid</summary><p class="mono">'+c.map((a,j)=>(j+1)+'. '+Z.cod[j]+' → '+(j?anti(j).join(''):'UAC')+' → '+a).join('<br>')+'</p></details><p class="sp">The chain now folds. Many real proteins are then trimmed or modified, for example insulin loses its signal peptide and C-peptide. Mistakes: '+mistakes+'. Press Reset to start again.</p><details><summary>mRNA report</summary>'+Z.rep+'</details>'}
+function arm(ax,ay,bx,by,w,lw,lq){const dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,nx=-uy,ny=ux;
+ g.beginPath();g.moveTo(ax+nx*w,ay+ny*w);g.lineTo(bx+nx*w,by+ny*w);g.bezierCurveTo(bx+nx*lw+ux*lq,by+ny*lw+uy*lq,bx-nx*lw+ux*lq,by-ny*lw+uy*lq,bx-nx*w,by-ny*w);g.lineTo(ax-nx*w,ay-ny*w);g.fill();g.stroke();
+ g.save();g.shadowBlur=0;g.lineWidth=1.2;g.globalAlpha*=.6;for(let q=1;q<4;q++){const t=q/4;line(ax+dx*t+nx*w,ay+dy*t+ny*w,ax+dx*t-nx*w,ay+dy*t-ny*w)}g.restore()}
+function trna(j,dx,dy,al,n,aa){const x=cxj(j)+dx,y=TY-24+dy,an=anti(j),u=SP,c=TH.nr,ax=u*.65+10;
+ g.save();g.globalAlpha=al;g.lineCap='round';g.lineJoin='round';g.strokeStyle=c;g.fillStyle=c+'38';g.lineWidth=3.4;g.shadowColor=c;g.shadowBlur=10;
+ arm(x,y-56,x,y-14,6,u*1.9,30);for(const sd of[-1,1])arm(x+sd*8,y-62,x+sd*ax,y-64,5,14,18);
+ g.beginPath();g.ellipse(x,y-62,11,8,0,0,7);g.fill();g.stroke();
+ g.beginPath();g.moveTo(x-6,y-70);g.lineTo(x-6,y-104);g.moveTo(x+6,y-70);g.lineTo(x+6,y-124);g.stroke();
+ g.shadowBlur=0;g.lineWidth=1.2;g.globalAlpha=al*.6;for(let q=1;q<5;q++)line(x-6,y-70-q*7,x+6,y-70-q*7);g.globalAlpha=al;
+ g.fillStyle=TH.nd;for(let q=0;q<3;q++){g.beginPath();g.arc(x+6,y-108-q*6,2.2,0,7);g.fill()}
+ g.fillStyle='#fff';g.font='9px system-ui';g.textBaseline='middle';g.textAlign='left';g.fillText('3′',x+13,y-118);g.textAlign='right';g.fillText('5′',x-12,y-102);g.restore();
+ for(let q=0;q<3;q++){const bx=colX(tl.S+3*j+q)+dx;if(q<n)base(an[q],bx,y,al,10);else{g.globalAlpha=al*.6;g.strokeStyle='#fff';g.lineWidth=1.5;g.setLineDash([3,3]);g.beginPath();g.arc(bx,y,10,0,7);g.stroke();g.setLineDash([]);g.globalAlpha=al}}
+ if(aa){const px=x+6,py=y-141,q=aa==='?',gr=g.createRadialGradient(px-5,py-6,2,px,py,17);gr.addColorStop(0,'#fff');gr.addColorStop(.35,q?'#aab2d6':AC(aa));gr.addColorStop(1,q?'#5b6490':AC(aa));g.globalAlpha=al;g.fillStyle=gr;g.beginPath();g.arc(px,py,16,0,7);g.fill();g.strokeStyle='#ffffff88';g.lineWidth=1.5;g.stroke();g.fillStyle='#10142b';g.font='bold 11px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(aa,px,py+1)}
+ g.globalAlpha=1;g.textAlign='center'}
+function blob(cx,cy,rx,ry,seed,c0,c1,al,dark){const P=[];for(let a=0;a<72;a++){const th=a/72*6.2832,r=1+.05*Math.sin(3*th+seed)+.035*Math.sin(5*th+seed*2)+.025*Math.sin(9*th+seed*3);P.push([cx+Math.cos(th)*rx*r,cy+Math.sin(th)*ry*r])}
+ const path=()=>{g.beginPath();P.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath()},gr=g.createRadialGradient(cx-rx*.35,cy-ry*.55,ry*.1,cx,cy,Math.max(rx,ry));gr.addColorStop(0,c0);gr.addColorStop(1,c1);
+ g.save();g.globalAlpha=al;g.shadowColor='#000a';g.shadowBlur=24;g.shadowOffsetY=8;g.fillStyle=gr;path();g.fill();g.restore();
+ g.save();g.globalAlpha=al;path();g.clip();if(dark){g.fillStyle='#0004';g.fillRect(cx-rx*1.2,cy-ry*1.2,rx*2.4,ry*2.4)}
+ g.lineWidth=3;g.strokeStyle='#ffffff1c';for(let q=0;q<7;q++){g.beginPath();for(let x=-rx;x<=rx;x+=10){const y=cy+(q-3)*ry*.3+Math.sin(x*.045+q*1.7+seed)*ry*.09;x===-rx?g.moveTo(cx+x,y):g.lineTo(cx+x,y)}g.stroke()}
+ for(let i=0;i<16;i++){const a=Math.abs(Math.sin(i*78.233+seed)*43758.5453)%1,b=Math.abs(Math.sin(i*12.9898+seed)*43758.5453)%1,px=cx+(a*2-1)*rx*.78,py=cy+(b*2-1)*ry*.72,r=4+a*5,pg=g.createRadialGradient(px-r*.3,py-r*.3,1,px,py,r);pg.addColorStop(0,'#ffffff55');pg.addColorStop(1,'#ffffff0a');g.fillStyle=pg;g.beginPath();g.arc(px,py,r,0,7);g.fill()}
+ g.restore();g.save();g.globalAlpha=al*.6;g.strokeStyle='#ffffff66';g.lineWidth=1.8;path();g.stroke();g.restore()}
+function ribo(rx,sp,al){const rw=SP*3.6+26;blob(rx,TY-92-sp,rw,112,1.3,TH.h1,TH.h2,al,0);blob(rx,TY+46+sp,rw*.85,34,4.1,TH.h1,TH.h2,al,1);
+ g.save();g.globalAlpha=al*.35;g.fillStyle='#000';g.beginPath();g.ellipse(rx,TY-52-sp,rw*.68,52,0,0,7);g.fill();g.restore();
+ g.globalAlpha=al;g.fillStyle='#ffd9b0';g.font='11px system-ui';g.textAlign='left';g.textBaseline='middle';g.fillText('Large subunit',rx+rw+8,TY-92-sp);g.fillText('Small subunit',rx+rw*.85+8,TY+46+sp);g.globalAlpha=1;g.textAlign='center'}
+function exC(Z){const X=Z.x,e=Z.e,sg=Math.min(2,Math.floor(e)),Q1=[X.PX-140,X.Yp],Q2=[X.PX+140,X.Yp],P3=[X.Xr,TY],L=(a,b,s)=>[a[0]+(b[0]-a[0])*s,a[1]+(b[1]-a[1])*s];
+ if(sg===0)return[X.xc,62];if(sg===2)return P3;const p=sm(e-1),w1=.55,w2=.15;
+ if(p<w1)return L([X.xc,62],Q1,p/w1);if(p<w1+w2)return L(Q1,Q2,(p-w1)/w2);
+ const q=(p-w1-w2)/(1-w1-w2),K=[P3[0],X.Yp];return L(L(Q2,K,q),L(K,P3,q),q)}
+function exStep(dt){const Z=tl,X=Z.x;if(DF<1)DF=Math.min(1,DF+dt/.7);Z.e=Math.min(3,Z.e+dt/X.dur[Math.min(2,Math.floor(Z.e))]);const sg=Math.min(2,Math.floor(Z.e));
+ if(sg!==Z.sg){Z.sg=sg;setStatus(['The finished <b>mRNA</b> is packaged with proteins into a compact <b>mRNP</b> particle, ready for export…','The mRNP flies through a <b>nuclear pore</b> into the cytoplasm…','The mRNA unspools while a <b>ribosome</b> assembles on its 5′ end, at the start codon.'][sg])}
+ Z.cx=exC(Z)[0];
+ if(Z.e>=3){phase='tl';XW=0;fit();const st=$('stage');st.scrollLeft=Math.max(0,st.scrollLeft-X.OFFS);Z.rx=Z.tx=rxk(1);note('tl');tlPrompt();updatePad()}}
+function drawExit(now,t){const Z=tl,X=Z.x,n=Z.m.length,e=Z.e,sg=Math.min(2,Math.floor(e)),u=e-sg,PX=X.PX,R=760,nxp=y=>PX-R+Math.sqrt(R*R-(y-CY)*(y-CY)),C=exC(Z),cc=Math.min(58/Math.sqrt(n),9),rb=Math.max(2,cc*.5),th=Math.asin((X.Yp-CY)/R);
+ g.lineCap='round';g.textBaseline='middle';g.textAlign='center';
+ if(DF<1){g.save();g.translate(0,300*sm(DF));duplex(geoMain,seq,seq.map(b=>COMP[b]),TH.s1,TH.s2,t);g.restore()}
+ const na=clamp(e*2);g.globalAlpha=na*.6;g.fillStyle=TH.s1+'12';g.beginPath();g.arc(PX-R,CY,R,0,7);g.fill();
+ for(const [r,w,a] of[[R,6,.9],[R-16,2,.5]])for(const [a0,a1] of[[-.45,th-48/R],[th+48/R,.45]]){g.strokeStyle=TH.s1;g.lineWidth=w;g.globalAlpha=na*a;g.beginPath();g.arc(PX-R,CY,r,a0,a1);g.stroke()}
+ g.globalAlpha=na;g.fillStyle=TH.h2;for(const d of[-52,52]){g.beginPath();g.ellipse(nxp(X.Yp+d),X.Yp+d,13,22,0,0,7);g.fill()}
+ g.fillStyle='#c9d2ff';g.font='bold 13px system-ui';g.fillText('Nucleus',PX-170,402);g.fillText('Cytoplasm',PX+230,402);g.font='11px system-ui';g.fillText('Nuclear pore',PX+8,X.Yp+90);g.globalAlpha=1;
+ const ra=clamp(e-1.25);if(ra>0){g.save();g.translate(X.OFFS,0);ribo(rxk(1),0,ra);if(sg===2)trna(0,0,0,sm(u),3,null);g.restore()}
+ const Q=[];for(let i=0;i<n;i++){const a=i*2.399,rad=cc*Math.sqrt(i+.5),sq=1-.5*Math.exp(-Math.pow((C[0]-PX)/70,2)),bx=rad*Math.cos(a),by=rad*Math.sin(a)*.85,A=colX(i);let x,y,r,c=0;
+  if(sg===0){const k=sm(u);x=A+(C[0]+bx-A)*k;y=62+(C[1]+by-62)*k;r=12+(rb-12)*k;c=1-k}
+  else if(sg===1){x=C[0]+bx*sq+Math.sin(now/150+i)*1.2;y=C[1]+by/Math.sqrt(sq)+Math.cos(now/170+i)*1.2;r=rb}
+  else{const k=sm(u),ox=X.Xr+bx,oy=TY+by;x=ox+(colX(i)+X.OFFS-ox)*k;y=oy+(TY-oy)*k;r=rb+(12-rb)*k}
+  Q.push([x,y,r,c])}
+ g.beginPath();Q.forEach((q,i)=>i?g.lineTo(q[0],q[1]-20*q[3]):g.moveTo(q[0],q[1]-20*q[3]));g.strokeStyle='#0006';g.lineWidth=6;g.stroke();g.strokeStyle=TH.nr;g.lineWidth=3;g.stroke();
+ if(sg===0)for(const q of Q)if(q[3]>.05&&q[0]>=VL&&q[0]<=VR)line(q[0],q[1],q[0],q[1]-20*q[3]);
+ Q.forEach((q,i)=>{if(q[0]<VL-30||q[0]>VR+30)return;if(q[2]<8){g.fillStyle=COL[Z.m[i]];g.beginPath();g.arc(q[0],q[1],q[2],0,7);g.fill()}else base(Z.m[i],q[0],q[1],1,q[2])});
+ const q0=Q[0];g.strokeStyle=TH.nd;g.lineWidth=2.5;g.beginPath();g.arc(q0[0],q0[1],q0[2]+4,0,7);g.stroke();
+ g.fillStyle='#d9c6ff';g.font='bold 12px system-ui';if(sg<2||u<.5)g.fillText('5′ cap',q0[0],q0[1]-q0[2]-14);
+ if(sg===1)g.fillText('mRNP',C[0],C[1]+cc*Math.sqrt(n)+26)}
+function drawSplice(now,t){const n=seq.length,m=pre(),s=IN.s,l=IN.l,sp=clamp(spl/8),D=sm(clamp(sp/.13)),F=D*(1-sm(clamp((sp-.78)/.22))),lp=sm(clamp((sp-.16)/.2)),up=sm(clamp((sp-.38)/.22)),cl=sm(clamp((sp-.6)/.16)),y0=62+128*F,cx=colX(s+(l-1)/2),r=SP>40?12:8,e2=colX(s+l)-cl*l*SP,x2=e2+colX(n-l-1)-colX(s+l);
+ g.lineCap='round';g.textAlign='center';g.textBaseline='middle';
+ DF=D;if(D<1){g.save();g.translate(0,300*D);duplex(geoMain,seq,seq.map(b=>COMP[b]),TH.s1,TH.s2,t);g.restore()}
+ const Q=[...m].map((b,i)=>i>=s&&i<s+l?{b,i,x:cx+(colX(i)-cx)*(1-.45*lp),y:y0-lp*60*Math.sin(Math.PI*(i-s)/(l-1))-up*50,a:1-up,in:1}:{b,i,x:colX(i)-(i>=s+l?cl*l*SP:0),y:y0,a:1});
+ const poly=(A,al)=>{g.beginPath();A.forEach((q,k)=>k?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));g.globalAlpha=al;g.strokeStyle='#0006';g.lineWidth=6;g.stroke();g.strokeStyle=TH.nr;g.lineWidth=3;g.stroke();g.globalAlpha=1};
+ poly(Q,1-up);poly(Q.filter(q=>!q.in),up);
+ g.strokeStyle=TH.nd;g.lineWidth=3;line(colX(0),y0+28,colX(s-1),y0+28);line(e2,y0+28,x2,y0+28);
+ g.fillStyle='#c9d2ff';g.font='bold 12px system-ui';g.fillText('Exon 1',colX((s-1)/2),y0+46);g.fillText('Exon 2',(e2+x2)/2,y0+46);
+ const sa=Math.sin(Math.PI*clamp((sp-.12)/.5)),gy=y0-lp*25-up*50;
+ if(sa>0){const gr=g.createRadialGradient(cx,gy,8,cx,gy,l*SP*.3);gr.addColorStop(0,TH.h1);gr.addColorStop(1,TH.h2);g.globalAlpha=.4*sa;g.fillStyle=gr;g.beginPath();g.ellipse(cx,gy,l*SP*.32,42,0,0,7);g.fill();g.globalAlpha=sa;g.fillStyle='#fff';g.fillText('Spliceosome',cx,y0+72)}
+ Q.forEach(q=>{if(q.a<.03||q.x<VL-30||q.x>VR+30)return;base(q.b,q.x,q.y,q.a,r)});g.globalAlpha=1;
+ if(up<.3&&lp>.05){const a=1-up/.3,A=Q[s],B=Q[s+l-1],Br=Q[s+10];g.globalAlpha=a;g.fillStyle='#ffd9b0';g.font='11px system-ui';g.fillText('5′ splice site (GU)',A.x,A.y+32);g.fillText('3′ splice site (AG)',B.x,B.y+32);if(lp>.5){g.strokeStyle=TH.nd;g.lineWidth=2.5;g.beginPath();g.arc(Br.x,Br.y,r+4,0,7);g.stroke();g.fillStyle=TH.nd;g.fillText('Branch point A',Br.x,Br.y-r-14)}g.globalAlpha=1}
+ if(up>.15&&up<.95){g.globalAlpha=Math.sin(Math.PI*up);g.fillStyle='#d9c6ff';g.font='bold 12px system-ui';g.fillText('Intron released as a lariat',cx,y0-60*lp-50*up-30);g.globalAlpha=1}
+ g.textBaseline='alphabetic'}
+function stars(Z){const v=4*Z.fl*(1-Z.fl),st=$('stage'),sl=st.scrollLeft,vw=st.clientWidth;g.strokeStyle='#c9d2ff';g.fillStyle='#c9d2ff';g.lineCap='round';
+ for(let i=0;i<64;i++){const near=i%2,x=near?(i*263.7)%W:sl+(((i*149.3-sl*.5)%vw)+vw)%vw,y=near?(i*97.3)%H:(i*61.7+30)%H,L=(near?44:16)*v;g.globalAlpha=near?.55:.25;g.lineWidth=near?1.6:1.1;if(L>3){g.beginPath();g.moveTo(x,y);g.lineTo(x-L,y);g.stroke()}else{g.beginPath();g.arc(x,y,near?1.6:1.1,0,7);g.fill()}}g.globalAlpha=1}
+function drawTL(now){if(phase==='exit')return drawExit(now);
+ const Z=tl,n=Z.m.length,e=Z.k,P=e-1,rx=Z.rx,rw=SP*3.6+26,sp=Z.sep*70,end=Z.S+Z.cod.length*3;g.lineCap='round';g.textAlign='center';g.textBaseline='middle';
+ ribo(rx,sp,1-Z.sep*.85);g.textAlign='center';
+ g.strokeStyle='#ffffff55';g.lineWidth=4;line(Math.max(colX(0)-30,VL),TY,Math.min(colX(n-1)+30,VR),TY);
+ for(let i=0;i<n;i++){const x=colX(i);if(x>=VL&&x<=VR)base(Z.m[i],x,TY,(i<Z.S||i>=end)?.3:1)}
+ g.strokeStyle=TH.nd;g.lineWidth=2.5;g.beginPath();g.arc(colX(0),TY,16,0,7);g.stroke();
+ g.font='11px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#c9d2ff';
+ for(let j=0;j<Z.cod.length;j++){const a=colX(Z.S+3*j),b=a+2*SP;if(b<VL||a>VR)continue;g.strokeStyle='#ffffff44';g.lineWidth=1.5;line(a-12,TY+22,b+12,TY+22);g.fillText(j+1,(a+b)/2,TY+36)}
+ if(Z.sep<.2){g.fillStyle='#ffd9b0';g.fillText('P site',cxj(P),TY+100);g.fillText('A site',cxj(e),TY+100)}
+ if(P>=0){const o=Z.st==='move';trna(P,o?-Z.mv*SP*1.2:0,o?Z.mv*30:0,o?1-Z.mv:1,3,null)}
+ const kd=tkind(e);
+ if(Z.st==='pair'&&kd==='aa')trna(e,0,-70,.55,Z.sub,'?');else if(Z.st==='arrive')trna(e,0,-70*(1-sm(Z.a)),.55+.45*Z.a,3,aaU(Z.cod[e]));else if(Z.st==='bond'||Z.st==='move')trna(e,0,0,1,3,null);
+ if(kd==='stop'&&(Z.st==='term'||Z.t>.4)){g.globalAlpha=1-Z.sep;g.fillStyle=TH.h2;g.beginPath();g.ellipse(cxj(e),TY-62,SP*1.2,34,0,0,7);g.fill();g.fillStyle='#fff';g.font='bold 12px system-ui';g.fillText('Release',cxj(e),TY-70);g.fillText('factor',cxj(e),TY-54);g.globalAlpha=1}
+ if(Z.fl>0)stars(Z);
+ const ch=Z.chain,F=sm(Z.f||0),fx=Z.px,fy=140+60*sm(Z.fl)+(Z.f>=1?7*Math.sin(now/420):0),cc=Math.min(110/Math.sqrt(ch.length),34),rr=17-(17-Math.min(17,Math.max(5,cc/2.1)))*F,
+  cy0=j=>TY-165+(44-(TY-165))*sm(Z.cp[j]),
+  ps=ch.map((_,j)=>{const a=j*2.399,rad=cc*Math.sqrt(j+.5),x0=cxj(j)+7,y0=cy0(j);return[x0+(fx+rad*Math.cos(a)-x0)*F,y0+(fy+rad*Math.sin(a)*.85-y0)*F]});
+ g.strokeStyle='#ffffffaa';g.lineWidth=Math.max(2,4-2*F);for(let j=1;j<ch.length;j++){if(!F&&(ps[j][0]<VL-200||ps[j][0]>VR+200))continue;line(ps[j-1][0],ps[j-1][1],ps[j][0],ps[j][1])}
+ g.font='bold '+Math.round(11-F*3)+'px system-ui';g.textAlign='center';for(let j=0;j<ch.length;j++){const x=ps[j][0],y=ps[j][1];if(!F&&(x<VL-40||x>VR+40))continue;g.fillStyle=AC(ch[j]);g.beginPath();g.arc(x,y,rr,0,7);g.fill();if(rr>9){g.fillStyle='#10142b';g.fillText(ch[j],x,y+1)}}
+ g.font='12px system-ui';g.fillStyle='#c9d2ff';g.textAlign=F>.5?'center':'left';g.fillText(F>.05?(Z.fl>0?'Folded protein':'Released polypeptide folding into its 3D shape'):'Growing polypeptide (N-terminus on the left)',F>.5?fx:Math.max(cxj(0)-20,VL+10),12);
+ if(Z.st==='bond'&&ch.length>1){g.textAlign='center';g.fillText('peptide bond',(ps[ch.length-2][0]+ps[ch.length-1][0])/2,70)}}
+/* ---------- drawing ---------- */
+const line=(x1,y1,x2,y2)=>{g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
+const GL={A:'●',T:'■',G:'◆',C:'▲',U:'⬢'},SHP={T:[[-.88,-.88],[.88,-.88],[.88,.88],[-.88,.88]],G:[[0,-1.2],[1.2,0],[0,1.2],[-1.2,0]],C:[[0,-1.15],[1.1,.9],[-1.1,.9]],U:[[-.55,-.95],[.55,-.95],[1.1,0],[.55,.95],[-.55,.95],[-1.1,0]]};
+function base(b,x,y,al=1,r=12){g.globalAlpha=al;g.fillStyle=COL[b];g.beginPath();const sp=S.cb&&SHP[b];if(sp)sp.forEach((q,i)=>i?g.lineTo(x+q[0]*r,y+q[1]*r):g.moveTo(x+q[0]*r,y+q[1]*r)),g.closePath();else g.arc(x,y,r,0,7);g.fill();if(S.cb){g.strokeStyle='#fffffff0';g.lineWidth=1.6;g.stroke()}g.fillStyle='#ffffff40';g.beginPath();g.arc(x-r*.3,y-r*.35,r*.38,0,7);g.fill();g.fillStyle='#10142b';g.font='bold 14px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(b,x,y+(S.cb&&b==='C'?r*.2:0)+1);g.globalAlpha=1}
+const mkGeo=(c,Hh,A,oF)=>(x,t)=>{const o=oF(x),ph=K*x+t*1.1,s=Math.sin(ph);return{y1:c-Hh*o+A*(1-o)*s,y2:c+Hh*o-A*(1-o)*s,o,ph}};
+const geoMain=mkGeo(CY,100,55,x=>clamp((hx-x)/90)*(1-rew));
+function duplex(geo,A,B,c1,c2,t){
+ g.lineCap='round';
+ A.forEach((_,i)=>{const x=colX(i);if(x<VL||x>VR)return;const G=geo(x,t),a=1-clamp(G.o*1.6);if(a<=0)return;const m=(G.y1+G.y2)/2;g.globalAlpha=a;g.lineWidth=5;
+  g.strokeStyle=COL[A[i]];line(x,G.y1,x,m);g.strokeStyle=COL[B[i]];line(x,m,x,G.y2)});
+ g.globalAlpha=1;
+ for(let x=Math.max(X0-30,X0-30+Math.floor((VL-X0+30)/4)*4);x<Math.min(colX(A.length-1)+30,VR);x+=4){const a=geo(x,t),b=geo(x+4,t),c=Math.cos(a.ph)*(1-a.o);
+  const d=[[c1,a.y1,b.y1,5+2.5*c],[c2,a.y2,b.y2,5-2.5*c]];if(c>0)d.reverse();
+  d.forEach(s=>{g.strokeStyle=s[0];g.lineWidth=s[3];line(x,s[1],x+4,s[2])})}
+ A.forEach((_,i)=>{const x=colX(i);if(x<VL||x>VR)return;const G=geo(x,t),gap=G.y2-G.y1,off=.27*gap*(1-G.o)+22*G.o,u=G.y1+off,v=G.y2-off;
+  const al=Math.max(clamp((Math.abs(v-u)-16)/14),G.o);
+  if(G.o<.9){g.globalAlpha=al*(1-G.o);g.strokeStyle='#fffc';g.lineWidth=2.5;g.lineCap='butt';const nb=HB[A[i]];for(let k=1;k<=nb;k++){const yy=u+(v-u)*k/(nb+1);line(x-5,yy,x+5,yy)}g.lineCap='round'}
+  base(A[i],x,u,al);base(B[i],x,v,al)});
+}
+function helicase(x,al){
+ g.save();g.globalAlpha=al;const gr=g.createLinearGradient(x-20,0,x+20,0);gr.addColorStop(0,TH.h1);gr.addColorStop(1,TH.h2);
+ g.fillStyle=gr;g.beginPath();g.ellipse(x,CY,20,60,0,0,7);g.fill();g.strokeStyle='#fff7';g.lineWidth=2;g.stroke();
+ g.fillStyle='#fff';g.font='bold 12px system-ui';g.textAlign='center';g.fillText(mode==='tx'?'RNA polymerase':'Helicase',x,CY+80);g.restore();
+}
+function pol(x,y,lab,ly){g.fillStyle='#ffffff22';g.strokeStyle='#ffffff77';g.lineWidth=1.5;g.beginPath();g.ellipse(x,y,32,25,0,0,7);g.fill();g.stroke();
+ g.fillStyle='#e8ecff';g.font='11px system-ui';g.textAlign='center';g.fillText(lab,x,ly)}
+function drawPieces(now){
+ const rna=mode==='tx',cT=TH.nd,cB=rna?TH.nr:cT;
+ [[pT,'T',cT],[pB,'B',cB]].forEach(([arr,w,col])=>{
+  const ty=w==='T'?168:252,yb=w==='T'?ty+20:ty-20,ob=w==='T'?132:288,L=(w==='B'&&rna)?lift*190:0;
+  g.strokeStyle=col;g.lineWidth=4;g.lineCap='round';
+  arr.forEach((p,i)=>{if(p&&p.t>=1&&i>0&&arr[i-1]&&arr[i-1].t>=1&&(w!=='T'||mode!=='rep'||lig>=.6||Math.floor(i/FR)===Math.floor((i-1)/FR)))line(colX(i-1),yb-L,colX(i),yb-L)});
+  arr.forEach(p=>{if(!p)return;const e=1-Math.pow(1-p.t,3),tx=colX(p.i),x=p.sx+(tx-p.sx)*e,y=p.sy+(ty-p.sy)*e-Math.sin(Math.PI*e)*20-L;
+   if(p.t>=1){g.globalAlpha=1-L/190;g.strokeStyle='#fff9';g.lineWidth=2;g.setLineDash([3,3]);line(tx,ob,tx,ty-L);g.setLineDash([]);g.globalAlpha=1;
+    g.strokeStyle=col;g.lineWidth=3;line(tx,ty-L,tx,yb-L);g.fillStyle=col;g.beginPath();g.arc(tx,yb-L,4.5,0,7);g.fill();
+    const f=(now-p.land)/500;if(f<1){g.globalAlpha=1-f;g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(tx,y,12+24*f,0,7);g.stroke();g.globalAlpha=1}}
+   base(p.b,x,y)})});
+}
+function drawDaughters(t){
+ const o=()=>1-doneP;
+ duplex(mkGeo(150,40,40,o),seq,seq.map(b=>COMP[b]),TH.s1,TH.nd,t);
+ duplex(mkGeo(270,40,40,o),seq,seq.map(b=>COMP[b]),TH.nd,TH.s2,t);
+ g.fillStyle='#e8ecff';g.font='12px system-ui';g.textAlign='left';g.globalAlpha=clamp(doneP*2);
+ g.fillText('Daughter DNA 1: old strand + new strand',14,80);g.fillText('Daughter DNA 2: new strand + old strand',14,350);g.globalAlpha=1;
+}
+function draw(t,now){
+ g.clearRect(0,0,W,H);
+ if(!seq.length){g.fillStyle='#8e99c4';g.font='16px system-ui';g.textAlign='center';g.fillText('Your DNA will appear here. Build a gene below.',W/2,CY);return}
+ if(phase==='splice'){drawSplice(now,t);return}
+ if(phase==='exit'){drawExit(now,t);return}
+ if(phase==='tl'||phase==='tlend'){drawTL(now);return}
+ if(mode==='rep'&&(phase==='finish'||phase==='end')){drawDaughters(t);return}
+ const n=seq.length,top=seq,bot=seq.map(b=>COMP[b]);
+ if(hx>X0-60&&(mode==='rep'||phase==='unwind'))helicase(hx,(phase==='finish'||phase==='end')?1-clamp(doneP*3):1);
+ duplex(geoMain,top,bot,TH.s1,TH.s2,t);
+ if(hx>X0){g.fillStyle='#c9d2ff';g.font='bold 13px system-ui';g.textAlign='center';g.globalAlpha=clamp((hx-X0)/200)*(1-rew);
+  g.fillText('5′',34,CY-100);g.fillText('3′',34,CY+100);g.fillText('3′',W-30,CY-100);g.fillText('5′',W-30,CY+100);g.font='11px system-ui';g.textAlign='left';g.fillText('Coding (sense) strand',14,CY-122);g.fillText('Template (antisense) strand',14,CY+128);g.globalAlpha=1}
+ if(phase==='synth'){
+  const kk=1-Math.exp(-5*FD);polX+=(colX(lastB)-polX)*kk;polT+=(colX(lastT)-polT)*kk;
+  if(mode==='tx')pol(polX,252,'RNA polymerase',222);else{pol(polT,168,'DNA polymerase',203);pol(polX,252,'DNA polymerase',222)}
+  if(play==='man'&&ti<tasks.length){const tk=tasks[ti],x=colX(tk.i),y=tk.w==='T'?168:252,oy=tk.w==='T'?132:288,pu=.5+.5*Math.sin(now/220);
+   g.strokeStyle='#fff';g.lineWidth=2;g.globalAlpha=.4+.6*pu;g.beginPath();g.arc(x,oy,17,0,7);g.stroke();g.setLineDash([4,4]);g.beginPath();g.arc(x,y,13,0,7);g.stroke();g.setLineDash([]);
+   g.fillStyle='#fff';g.font='bold 15px system-ui';g.textAlign='center';g.fillText('?',x,y+1);g.globalAlpha=1}
+ }
+ drawPieces(now);drawExtras(now);g.font='11px system-ui';g.textAlign='left';g.fillStyle=mode==='rep'?TH.nd:TH.nr;if(mode==='rep'){if(pT.length)g.fillText('Lagging',14,176);if(pB.length)g.fillText('Leading',14,246)}else if(pB.length&&lift<.5)g.fillText('mRNA',14,246);
+ if(mode==='tx'&&lift>.9&&pB.length){const a=clamp((lift-.9)*10);g.globalAlpha=a;g.fillStyle='#d9c6ff';g.font='bold 12px system-ui';g.textAlign='left';g.fillText('mRNA',14,66);
+  g.textAlign='center';for(let i=0;i+2<n;i+=3){const c=seq.slice(i,i+3).join('');g.fillText(aaOf(c),colX(i+1),20);g.strokeStyle='#d9c6ff88';g.lineWidth=1.5;line(colX(i)-14,32,colX(i+2)+14,32)}g.globalAlpha=1}
+}
+function drawExtras(now){
+ const n=seq.length;if(!n)return;g.lineCap='round';g.textAlign='center';g.textBaseline='middle';g.font='10px system-ui';
+ const live=phase==='unwind'||phase==='synth'||phase==='ligate';if(!live)return;
+ if(mode==='tx'&&hx>X0){g.fillStyle=g.strokeStyle='#c9d2ff';g.lineWidth=2;line(X0-58,H-44,X0-12,H-44);g.fillText('Promoter',X0-35,H-30);const e=colX(n-1)+34;line(e-26,H-44,e+26,H-44);g.fillText('Terminator',e,H-30)}
+ if(mode!=='rep')return;
+ if(phase==='unwind'&&hx+80<colX(n-1)+40){const x=hx+80;g.fillStyle=TOPC;g.beginPath();g.ellipse(x,CY,12,38,0,0,7);g.fill();g.fillText('Topoisomerase',x,CY-48)}
+ if(mode==='rep'&&hx>X0){for(let i=0;i<n-1;i++){const x=colX(i)+SP/2;if(x<VL||x>VR)continue;const G=geoMain(x,now/1000);if(G.o<.95)continue;
+  [G.y1,G.y2].forEach(y=>{g.fillStyle=SSBC;g.beginPath();g.ellipse(x,y,12,7,0,0,7);g.fill();g.fillStyle='#06241f';g.fillText('SSB',x,y+.5)})}
+  if(n>=5&&hx-90>colX(2)+10){g.fillStyle=SSBC;g.textAlign='left';g.fillText('Single-strand binding proteins (SSB)',colX(2)+10,94);g.textAlign='center'}}
+ const a=1-lig,pr=(x1,x2,y)=>{g.globalAlpha=Math.max(0,a);g.strokeStyle=TH.nr;g.lineWidth=5;line(x1,y,x2,y);g.globalAlpha=1},
+  pm=(x,y)=>{g.fillStyle=TH.h1;g.beginPath();g.ellipse(x,y,21,10,0,0,7);g.fill();g.fillStyle='#10142b';g.fillText('Primase',x,y+.5)},
+  act=q=>q&&(q.t<1||now-q.land<900);
+ if(pB[0]){pr(colX(0)-46,colX(0)-4,232);if(act(pB[0]))pm(colX(0)-25,214)}
+ for(let s=0;s<n;s+=FR){const hi=Math.min(n,s+FR)-1,q=pT[hi];
+  if(q){pr(colX(hi)+4,colX(hi)+44,188);if(act(q))pm(colX(hi)+24,204);
+   if(hi>s&&pT.slice(s,hi+1).every(z=>z&&z.t>=1)&&lig<.3){g.fillStyle=TH.nd;g.fillText('Okazaki fragment',(colX(s)+colX(hi))/2,214)}}
+  if(phase==='ligate'&&hi<n-1&&lig>.15&&lig<.85){g.fillStyle=TH.h1;g.beginPath();g.ellipse(colX(hi)+26,188,12,9,0,0,7);g.fill();g.fillStyle='#10142b';g.fillText('Lig',colX(hi)+26,188.5)}}
+ g.textBaseline='alphabetic';
+}
+function frame(now){
+ const dt=Math.min(.05,(now-last)/1000)*SPD;FD=dt;last=now;
+ if(phase==='unwind'){hx+=dt*(HE-HS)/3.8;if(hx>=HE){hx=HE;phase='synth';beginSynth(now)}}
+ else if(phase==='synth'){
+  if(play==='auto'&&autoIdx<seq.length&&now>=autoT){if(mode==='rep')spawn('T',LAG[autoIdx]);spawn('B',autoIdx);autoIdx++;autoT=now+(mode==='rep'?750:650)/SPD}
+  P.forEach(p=>{if(p.t<1){p.t=Math.min(1,p.t+dt/1.0);if(p.t>=1)p.land=now}});
+  const all=(play==='auto'?autoIdx>=seq.length:ti>=tasks.length)&&P.every(p=>p.t>=1);
+  if(all&&P.length){if(mode==='rep'&&seq.length>FR){phase='ligate';lig=0;note('lig');setStatus('Primers are replaced with DNA, then <b>DNA ligase</b> seals the gaps between Okazaki fragments into one continuous strand.')}else finish()}}
+ else if(phase==='ligate'){lig=Math.min(1,lig+dt/3);if(lig>=1)finish()}
+ else if(phase==='finish'){doneP=Math.min(1,doneP+dt/(mode==='tx'?4.5:3.5));
+  if(mode==='tx'){lift=sm(clamp(doneP*2));rew=sm(clamp(doneP*2-1))}
+  if(doneP>=1){phase='end';updatePad();showResult();if(mode==='tx')autoTL=now+2600}}
+ else if(phase==='end'&&autoTL&&now>autoTL){autoTL=0;if(mInfo().s<0)setStatus('Transcription finished, but this mRNA has no <b>AUG</b> start codon, so a ribosome would not start translating it. Press <b>Reset</b> and add ATG to the gene.');else startTL()}
+ else if(phase==='splice'){spl+=dt;const k=spl>=4.8?2:spl>=2.4?1:0;if(k!==splK){splK=k;setStatus(['The DNA template leaves the scene, leaving the <b>pre-mRNA</b>. The <b>spliceosome</b> assembles on it and recognises the <b>5′ splice site (GU)</b>, the <b>branch point</b> (an A) and the <b>3′ splice site (AG)</b> of the <b>intron</b>.','The branch-point A attacks the 5′ splice site, then the freed exon 1 attacks the 3′ site. The intron is released as a <b>lariat</b> and degraded.','The <b>exons</b> are ligated into one continuous <b>mature mRNA</b>.'][k])}if(spl>=8)toExit()}
+ else if(phase==='exit')exStep(dt);
+ else if(phase==='tl')tlStep(dt);
+ else if(phase==='tlend'&&tl){const Z=tl;Z.f=Math.min(1,Z.f+dt/3.2);if(Z.f>=1){if(!Z.fl)setStatus('The folded protein is released into the cell. Press <b>Reset</b> to start again.');Z.fl=Math.min(1,Z.fl+dt/7)}Z.px=Z.fx+1400*sm(sm(Z.fl))}
+ const st=$('stage');VL=st.scrollLeft-80;VR=st.scrollLeft+st.clientWidth+80;draw(now/1000,now);
+ if(phase==='tlend'&&tl){const d=tl.px-st.clientWidth/2-st.scrollLeft;st.scrollLeft+=d*(1-Math.exp(-8*dt))}
+ if(!dr&&now>HOLD&&['unwind','synth','tl','exit','splice'].includes(phase)&&st.scrollWidth>st.clientWidth+2){const f=phase==='splice'?colX(IN.s+IN.l/2):phase==='unwind'?hx:phase==='exit'?(tl.e<2?tl.cx:tl.x.PX+120+st.clientWidth/2):phase==='tl'?tl.rx:(play==='man'&&ti<tasks.length?colX(tasks[ti].i):(polX+polT)/2),d=f-st.clientWidth/2-st.scrollLeft;if(phase==='exit')st.scrollLeft+=d*(1-Math.exp(-6*dt));else if(Math.abs(d)>st.clientWidth*.3)st.scrollLeft+=d*(1-Math.exp(-3*dt))}
+ requestAnimationFrame(frame);
+}
+const D={A:'#ef5b5b',T:'#4aa3ff',G:'#f5b83d',C:'#3ecf8e',U:'#b26bff'},CBP={A:'#E69F00',T:'#56B4E9',G:'#009E73',C:'#F0E442',U:'#CC79A7'};
+/* accent: [name, dark a1, dark a2, light a1, light a2]; the canvas stage is dark in both modes, so strands use the dark pair */
+const ACC={helix:['Helix','#a5b4fc','#f0abfc','#4338ca','#a21caf'],lagoon:['Lagoon','#5eead4','#7dd3fc','#0f766e','#1d4ed8'],ember:['Ember','#fdba74','#fda4af','#b45309','#be123c'],meadow:['Meadow','#86efac','#67e8f9','#15803d','#0e7490']};
+let S={mode:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',acc:'helix',cb:0};
+try{Object.assign(S,JSON.parse(localStorage.getItem('dnaTheme')||'{}'))}catch(e){}
+if(S.mode!=='light'&&S.mode!=='dark')S.mode='light';S.cb=+!!S.cb;
+if(!ACC[S.acc])S.acc='helix';
+for(const k in ACC){const b=document.createElement('button');b.className='sw';b.dataset.k=k;b.title=ACC[k][0];b.setAttribute('aria-label',ACC[k][0]+' gradient');b.onclick=()=>{S.acc=k;applyTheme()};$('accs').appendChild(b)}
+document.querySelectorAll('input[name=mode]').forEach(r=>r.addEventListener('change',e=>{$('intr').hidden=e.target.value!=='tx'}));
+document.querySelectorAll('input[name=tm]').forEach(r=>r.onchange=()=>{S.mode=r.value;applyTheme()});$('cbp').onchange=e=>{S.cb=+e.target.checked;applyTheme()};
+function applyTheme(){const r=document.documentElement,a=ACC[S.acc],d=S.mode==='dark';r.dataset.mode=S.mode;r.dataset.accent=S.acc;
+ Object.assign(COL,S.cb?CBP:D);Object.assign(TH,S.cb?{s1:'#ffffff',s2:'#a9b4e8',nd:'#f6d365',nr:'#c9a7ff',h1:'#ffa552',h2:'#e8590c'}:{s1:a[1],s2:a[2],nd:'#f6d365',nr:'#c9a7ff',h1:'#ffa552',h2:'#e8590c'});
+ if(S.cb)r.dataset.cb='1';else delete r.dataset.cb;$('accs').style.display=S.cb?'none':'';
+ document.querySelectorAll('input[name=tm]').forEach(x=>x.checked=x.value===S.mode);$('cbp').checked=!!S.cb;
+ document.querySelectorAll('.sw').forEach(b=>{const c=ACC[b.dataset.k];b.style.background='linear-gradient(135deg,'+(d?c[1]:c[3])+','+(d?c[2]:c[4])+')';b.setAttribute('aria-pressed',b.dataset.k===S.acc)});
+ try{localStorage.setItem('dnaTheme',JSON.stringify(S))}catch(e){}renderSeq()}
+const N={
+splice:['Splicing: removing the intron','The primary transcript (pre-mRNA) of a eukaryotic gene contains <b>exons</b>, which are kept, and <b>introns</b>, which are removed. The <b>spliceosome</b> (snRNPs plus proteins) recognises the <b>5′ splice site (GU)</b>, the <b>branch point</b> (an A) and the <b>3′ splice site (AG)</b>. Two transesterification reactions release the intron as a <b>lariat</b> and join the exons. Real introns are usually hundreds to thousands of nt; this 22 nt intron is simplified.',[['Exon','retained in the mature mRNA'],['Intron','non-coding; removed by splicing'],['Spliceosome','RNA–protein complex that catalyses splicing'],['Lariat','looped intron freed when the branch-point A attacks the 5′ site']]],
+exit:['The mRNA leaves the nucleus','In eukaryotes, mRNA is processed (5′ cap, poly-A tail, intron splicing) and exported 5′ end first through a <b>nuclear pore complex</b> to ribosomes in the cytoplasm. Prokaryotes have no nucleus, so translation can start while transcription continues.',[['Nuclear pore','channel through the nuclear envelope'],['mRNP','mRNA packaged with proteins for export'],['5′ cap and poly-A tail','protect the mRNA and aid ribosome binding']]],
+tl:['Translation: reading the codons','The small subunit finds the <b>AUG</b> start codon and the large subunit joins. The ribosome has <b>A</b> (incoming tRNA), <b>P</b> (tRNA holding the chain) and <b>E</b> (exit) sites. Each <b>anticodon</b> pairs antiparallel with a codon (A–U, G–C) and delivers its amino acid; a <b>peptide bond</b> forms, then the ribosome <b>translocates</b> one codon, 5′→3′.',[['tRNA','anticodon loop plus an acceptor stem carrying the amino acid'],['Codon / anticodon','3 mRNA bases / 3 complementary tRNA bases'],['Peptide bond','condensation link between amino acids']]],
+tlend:['Translation: finished','At a <b>stop codon</b> (UAA, UAG, UGA) no tRNA matches; a <b>release factor</b> frees the polypeptide and the subunits separate. The genetic code is <b>degenerate</b> (several codons per amino acid) but unambiguous.',[['Release factor','recognises stop codons and frees the chain'],['Genetic code','64 codons: 20 amino acids plus stop']]],
+build:['DNA structure','Two antiparallel strands form a double helix. Bases pair through <b>hydrogen bonds</b> (A–T: 2, G–C: 3), always a purine (A, G) with a pyrimidine (T, C). Each strand has a sugar–phosphate backbone joined by <b>phosphodiester bonds</b>.',[['Hydrogen bonds','weak; easily broken and re-formed'],['Phosphodiester bonds','covalent; intact during unwinding']]],
+unwind:['Replication: unwinding','<b>Helicase</b> uses ATP to break hydrogen bonds and expose both templates. <b>SSB proteins</b> stop them re-annealing; <b>topoisomerase</b> relieves supercoiling ahead of the fork.',[['Helicase','unwinds the helix (ATP-dependent)'],['SSB proteins','hold strands apart'],['Topoisomerase','cuts and rejoins DNA to relieve strain']]],
+unwindtx:['Transcription: opening the gene','<b>RNA polymerase</b> binds the <b>promoter</b> and unwinds the DNA itself, exposing the <b>template (antisense)</b> strand; no helicase is needed. Simplified: the whole gene opens at once, whereas a cell opens a bubble of about 10 to 15 bp.',[['RNA polymerase','binds the promoter, unwinds DNA, builds mRNA'],['Promoter','binding site upstream of the coding sequence'],['Topoisomerase','relieves supercoiling ahead of and behind the polymerase']]],
+tx:['Transcription: building the mRNA','RNA polymerase reads the template 3′→5′ and builds mRNA 5′→3′ from nucleoside triphosphates. The mRNA matches the coding (sense) strand with <b>U for T</b> and ribose, and ends at a <b>terminator</b>.',[['RNA polymerase','adds RNA nucleotides complementary to the template'],['Terminator','signals the end of transcription'],['NTPs','A, U, G, C triphosphates; energy source for bond formation']]],
+rep:['Replication: building new strands','<b>Primase</b> lays down an <b>RNA primer</b>, because DNA polymerase only extends an existing 3′ end, adding nucleotides 5′→3′. The <b>leading strand</b> (bottom) is built continuously toward the fork; the <b>lagging strand</b> (top) is built away from it in <b>Okazaki fragments</b>, each with its own primer. Simplified: unwinding finishes before copying starts.',[['Primase','synthesises RNA primers'],['DNA polymerase III','main bacterial replicase; proofreads 3′→5′'],['Sliding clamp','keeps the polymerase on the template'],['Okazaki fragments','short lagging-strand pieces']]],
+lig:['Replication: joining the fragments','Primers are replaced with DNA (DNA polymerase I in bacteria), then <b>DNA ligase</b> seals the nicks with phosphodiester bonds, giving one continuous lagging strand.',[['DNA ligase','forms the missing phosphodiester bonds'],['DNA polymerase I','replaces primers with DNA (bacteria)']]],
+txend:['Transcription: mRNA leaves the DNA','The DNA re-forms its helix and the mRNA is released. In eukaryotes the pre-mRNA is spliced to remove <b>introns</b> before export. At the ribosome, <b>tRNA anticodons</b> pair with codons and amino acids are joined by peptide bonds (translation).',[['mRNA','single-stranded copy of the gene'],['Ribosome','site of translation'],['tRNA','carries one amino acid; has an anticodon']]],
+repend:['Replication: two identical molecules','Each daughter has one old and one new strand: <b>semi-conservative</b> replication (Meselson and Stahl, ¹⁵N/¹⁴N density labelling). Proofreading keeps errors rare.',[['DNA polymerase','removes mismatched nucleotides as it works']]]};
+function note(k){const n=N[k];if(n){$('notes').innerHTML='<h2>'+n[0]+'</h2><p>'+n[1]+'</p>';$('mol').innerHTML=n[2].map(m=>'<li><b>'+m[0]+'</b>: '+m[1]+'</li>').join('')}}
+const aa1=c=>TBL[o4(c[0])*16+o4(c[1])*4+o4(c[2])],o4=x=>'TCAG'.indexOf(x);
+const HBB='ATGGTGCATCTGACTCCTGAGGAGAAGTCTGCCGTTACTGCCCTGTGGGGCAAGGTGAACGTGGATGAAGTTGGTGGTGAGGCCCTGGGCAGGCTGCTGGTGGTCTACCCTTGGACCCAGAGGTTCTTTGAGTCCTTTGGGGATCTGTCCACTCCTGATGCTGTTATGGGCAACCCTAAGGTGAAGGCTCATGGCAAGAAAGTGCTCGGTGCCTTTAGTGATGGCCTGGCTCACCTGGACAACCTCAAGGGCACCTTTGCCACACTGAGTGAGCTGCACTGTGACAAGCTGCACGTGGATCCTGAGAACTTCAGGCTCCTGGGCAACGTGCTGGTCTGCGTGCTGGCCCATCACTTTGGCAAAGAATTCACCCCACCAGTGCAGGCTGCCTATCAGAAAGTGGTGGCTGGTGTGGCTAATGCCCTGGCCCACAAGTATCACTAA',GENES=[
+{n:'Human insulin (INS)',st:1,s:'ATGGCCCTGTGGATGCGCCTCCTGCCCCTGCTGGCGCTGCTGGCCCTCTGGGGACCTGACCCAGCCGCCGCCTTTGTGAACCAACACCTGTGCGGCTCACACCTGGTGGAAGCTCTCTACCTAGTGTGCGGGGAACGAGGCTTCTTCTACACACCCAAGACCCGCCGGGAGGCAGAGGACCTGCAGGTGGGGCAGGTGGAGCTGGGCGGGGGCCCTGGTGCAGGCAGCCTGCAGCCCTTGGCCCTGGAGGGGTCCCTGCAGAAGCGTGGCATTGTGGAACAATGCTGTACCAGCATCTGCTCCCTCTACCAGCTGGAGAACTACTGCAACTAG',d:'Preproinsulin, 110 amino acids. Codons 1 to 24 are a signal peptide that is removed on entering the endoplasmic reticulum. The rest is proinsulin: B chain (codons 25 to 54), C-peptide with its cleavage sites (55 to 89) and A chain (90 to 110). Cutting out the C-peptide leaves mature insulin, the A and B chains joined by disulfide bonds. Load Proinsulin to begin at the B chain.'},
+{n:'Human haemoglobin beta chain (HBB)',st:5,s:HBB,d:'Part of adult haemoglobin, which carries oxygen in red blood cells. 147 codons including the start Met (the mature chain has 146 amino acids because the initiator Met is removed).'},
+{n:'Sickle cell haemoglobin (HBB, HbS)',st:5,s:HBB.slice(0,18)+'GTG'+HBB.slice(21),d:'The same gene with one base changed (GAG to GTG), which swaps glutamic acid for valine at position 6 of the mature chain. The change makes haemoglobin stick together when deoxygenated. Compare it with the normal HBB gene.'}];
+GENES[0].n='Preproinsulin (full INS gene)';GENES.unshift({n:'Proinsulin',s:'ATG'+GENES[0].s.slice(72),d:'The insulin precursor: B chain, C-peptide and A chain (a start codon is added in front). Cutting out the C-peptide leaves mature insulin.'});
+const bt=a=>[...a].map(x=>CODONS[AA3[x]]).join('');const PEP=[['Glucagon', 'HSQGTFTSDYSKYLDSRRAQDFVQWLMNT', 'Raises blood glucose; made by pancreatic alpha cells.'], ['GLP-1 (7-36)', 'HAEGTFTSDVSSYLEGQAAKEFIAWLVKGR', 'Incretin hormone that boosts insulin release after meals.'], ['Exenatide', 'HGEGTFTSDLSKQMEEEAVRLFIEWLKNGGPSSGAPPPS', 'Diabetes drug first found in Gila monster saliva.'], ['Insulin A chain', 'GIVEQCCTSICSLYQLENYCN', '21 residues; joined to the B chain by disulfide bonds.'], ['Insulin B chain', 'FVNQHLCGSHLVEALYLVCGERGFFYTPKT', '30 residues of mature insulin.'], ['Oxytocin', 'CYIQNCPLG', 'Nine residues; labour, milk let-down and bonding.'], ['Vasopressin (ADH)', 'CYFQNCPRG', 'Nine residues; helps kidneys retain water.'], ['Angiotensin I', 'DRVYIHPFHL', 'Cut from angiotensinogen by renin; ACE then converts it to angiotensin II.'], ['Angiotensin II', 'DRVYIHPF', 'Raises blood pressure by narrowing blood vessels.'], ['Bradykinin', 'RPPGFSPFR', 'Widens blood vessels and mediates pain and inflammation.'], ['Substance P', 'RPKPQQFFGLM', 'Pain and inflammation neuropeptide.'], ['Met-enkephalin', 'YGGFM', 'Natural opioid pentapeptide.'], ['Leu-enkephalin', 'YGGFL', 'Natural opioid pentapeptide.'], ['Beta-endorphin', 'YGGFMTSEKSQTPLVTLFKNAIIKNAYKKGE', 'Opioid peptide released in stress and exercise.'], ['Neuropeptide Y', 'YPSKPDNPGEDAPAEDMARYYSALRHYINLITRQRY', 'Stimulates appetite; 36 residues.'], ['Neurotensin', 'QLYENKPRRPYIL', 'Gut and brain signalling peptide.'], ['Somatostatin-14', 'AGCKNFFWKTFTSC', 'Switches off many hormones.'], ['GnRH', 'QHWSYGLRPG', 'Triggers release of sex hormones from the pituitary.'], ['Cholecystokinin-8', 'DYMGWMDF', 'Signals fullness and gall bladder contraction.'], ['Neurokinin A', 'HKTDSFVGLM', 'Tachykinin neuropeptide.'], ['Kisspeptin-10', 'YNWNSFGLRF', 'Controls the start of puberty.'], ['Secretin', 'HSDGTFTSELSRLREGARLQRLLQGLV', 'First hormone ever discovered (1902).'], ['Ghrelin', 'GSSFLSPEHQRVQQRKESKKPPAKLQPR', 'The hunger hormone.'], ['Calcitonin', 'CGNLSTCMLGTYTQDFNKFHTFPQTAIGVGAP', 'Lowers blood calcium.'], ['PTH 1-34 (teriparatide)', 'SVSEIQLMHNLGKHLNSMERVEWLRKKLQDVHNF', 'Active fragment of parathyroid hormone.'], ['Endothelin-1', 'CSCSSLMDKECVYFCHLDIIW', 'One of the strongest vasoconstrictors known.'], ['Bivalirudin', 'FPRPGGGGNGDFEEIPEEYL', 'Anticoagulant modelled on leech hirudin.'], ['Melittin', 'GIGAVLKVLTTGLPALISWIKRKRQQ', 'Main toxin of honeybee venom.'], ['Apamin', 'CNCKAPETALCARRCQQH', 'Small bee venom neurotoxin.'], ['Magainin 2', 'GIGKFLHSAKKFGKAFVGEIMNS', 'Antimicrobial peptide from frog skin.'], ['LL-37', 'LLGDFFRKSKEKIGKEFKRIVQRIKDFLRNLVPRTES', 'Human antimicrobial peptide.'], ['Amyloid beta 1-42', 'DAEFRHDSGYEVHHQKLVFFAEDVGSNKGAIIGLMVGGVVIA', "Peptide that forms plaques in Alzheimer’s disease."], ['Ubiquitin', 'MQIFVKTLTGKTITLEVEPSDTIENVKAKIQDKEGIPPDQQRLIFAGKQLEDGRTLSDYNIQKESTLHLVLRLRGG', '76 residues; tags proteins for destruction.'], ['Trp-cage', 'NLYIQWLKDGGPSSGRPPPS', 'Tiny fast-folding miniprotein.'], ['Villin headpiece (HP35)', 'LSDEDFKAVFGMTRSAFANLPLWKQQNLKKEKGLF', 'Fastest-folding protein domain studied.'], ['GCN4 leucine zipper', 'RMKQLEDKVEELLSKNYHLENEVARLKKLVGER', 'Classic coiled-coil DNA-binding region.']];PEP.forEach(p=>GENES.push({n:p[0],st:1,s:(p[1][0]==='M'?'':'ATG')+bt(p[1])+'TAA',d:p[2]+' Real amino acid sequence ('+p[1].length+' residues), back-translated to DNA'+(p[1][0]==='M'?'.':' with a start codon added in front.')}));
+function buildGenes(){GENES.forEach(G=>{const n=G.s.length/3,b=document.createElement('button');b.className='gcard ld';
+ b.innerHTML='<b>'+G.n+'</b><small>'+(n-1)+' amino acids · '+G.s.length+' bases</small><span>'+G.d.split('. ')[0].replace(/\.$/,'')+'.</span>';
+ b.onclick=()=>{if(phase!=='build')return;seq=[...G.s.slice(0,MAX)];renderSeq();openTab(document.body.dataset.tab)};$('genes').appendChild(b)});
+ $('gq').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('.gcard').forEach(a=>a.hidden=!a.textContent.toLowerCase().includes(q))}}
+function openTab(t){const b=document.body,was=b.classList.contains('open')&&b.dataset.tab===t;b.classList.toggle('open',!was);b.dataset.tab=t;
+ document.querySelectorAll('.pane').forEach(p=>p.hidden=p.dataset.p!==t);
+ document.querySelectorAll('.tab[data-t]').forEach(x=>x.setAttribute('aria-pressed',!was&&x.dataset.t===t))}
+document.querySelectorAll('.tab[data-t]').forEach(x=>x.onclick=()=>openTab(x.dataset.t));$('gclose').onclick=()=>openTab(document.body.dataset.tab);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('open'))openTab(document.body.dataset.tab)});
+buildGenes();$('intr').onclick=e=>{const b=e.currentTarget;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')};
+{const st=$('stage');st.onpointerdown=e=>{if(st.classList.contains('lock')||e.pointerType==='touch'||e.target!==cv)return;dr={x:e.clientX,s:st.scrollLeft};st.setPointerCapture(e.pointerId);st.classList.add('drag')};
+['wheel','touchstart','pointerdown','keydown'].forEach(v=>st.addEventListener(v,()=>HOLD=performance.now()+5000,{passive:true}));
+st.onpointermove=e=>{if(dr)st.scrollLeft=dr.s-(e.clientX-dr.x)};st.onpointerup=st.onpointercancel=()=>{dr=null;st.classList.remove('drag')}}
+$('padd').onclick=()=>{if(phase!=='build')return;const raw=$('paste').value.toUpperCase().replace(/U/g,'T').replace(/\s/g,''),v=raw.replace(/[^ATGC]/g,'').slice(0,MAX-seq.length);seq.push(...v);$('paste').value='';renderSeq();const d=raw.length-v.length;if(d>0)setStatus('Added '+v.length+' bases. Skipped '+d+' characters that were not A, T, G, C or U, or that did not fit in the '+MAX+'-base limit.')};
+$('paste').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('padd').click()}};
+$('spd').oninput=e=>{const v=+e.target.value;SPD=Math.pow(2,(v-5)/3.5);$('spdv').textContent=v;e.target.style.setProperty('--p',(v-1)/9*100+'%')};$('spd').oninput({target:$('spd')});
+applyTheme();setStatus('Build a gene with the four buttons, or add an amino acid codon.','build');requestAnimationFrame(frame);
+
+/* ---------- fullscreen viewer ---------- */
+const vw=$('vw'),ICO={max:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>',min:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5"/></svg>'},
+ homes=['status','pad','acts'].map(id=>{const el=$(id),m=document.createComment(id);el.before(m);return[el,m]});
+function setFS(on){if(on===vw.classList.contains('full'))return;const ph=$('vph');if(on)ph.style.minHeight=vw.offsetHeight+'px';
+ const run=()=>{document.body.classList.toggle('fs',on);vw.classList.toggle('full',on);homes.forEach(([el,m])=>on?$('dock').append(el):m.after(el));
+  $('fs').setAttribute('aria-pressed',on);$('fs').setAttribute('aria-label',on?'Exit fullscreen':'Enter fullscreen');$('fs').title=on?'Exit fullscreen (Esc)':'Fullscreen';$('fs').innerHTML=on?ICO.min:ICO.max;if(!on)ph.style.minHeight=''};
+ document.startViewTransition&&!matchMedia('(prefers-reduced-motion:reduce)').matches?document.startViewTransition(run):run()}
+$('fs').innerHTML=ICO.max;$('fs').onclick=()=>setFS(!vw.classList.contains('full'));
+addEventListener('keydown',e=>{if(e.key==='Escape')setFS(false)});
+/* ---------- opening reveal (non-blocking) ---------- */
+{const it=$('intro');let p1='',p2='',r='';for(let i=0;i<=120;i++){const x=20+i*4.67,y=Math.sin(i*.11)*38;p1+=(i?'L':'M')+x.toFixed(1)+' '+(60-y).toFixed(1);p2+=(i?'L':'M')+x.toFixed(1)+' '+(60+y).toFixed(1)}
+ for(let i=0;i<30;i++){const x=20+i*18.8,y=Math.sin(i*18.8/4.67*.11)*38;r+='<line style="--i:'+i+'" x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="'+(60-y).toFixed(1)+'" y2="'+(60+y).toFixed(1)+'"/>'}
+ it.innerHTML='<svg viewBox="0 0 600 120">'+r+'<path class="s1" pathLength="1" stroke="var(--a1)" d="'+p1+'"/><path class="s2" pathLength="1" stroke="var(--a2)" d="'+p2+'"/></svg>';
+ it.addEventListener('animationend',e=>{if(e.target===it)it.remove()})}
+</script></body></html>
